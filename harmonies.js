@@ -4,14 +4,14 @@ const harmonyModes = [
   {id:'tints',group:'Nuanțe din aceeași culoare',label:'Nuanțe deschise',description:'Baza și patru trepte de luminozitate către alb, păstrând tonul și saturația HSL.'},
   {id:'shadows',group:'Nuanțe din aceeași culoare',label:'Nuanțe închise',description:'Baza și patru trepte de luminozitate către negru, păstrând tonul și saturația HSL.'},
   {id:'monochrome',group:'Nuanțe din aceeași culoare',label:'Scară monocromatică extinsă',description:'Șapte trepte de luminozitate HSL, de la 10% la 90%, plus baza originală. Același ton și aceeași saturație.'},
-  {id:'analogous',group:'Armonii pe cercul cromatic',label:'Culori adiacente · 3 culori',angle:true,description:'Baza și două culori vecine. Unghiul controlează distanța față de bază.'},
-  {id:'analogousWide',group:'Armonii pe cercul cromatic',label:'Culori adiacente extinse · 5 culori',angle:true,description:'Baza și patru vecine, la ±1 și ±2 pași de unghi. Unghiurile mici produc combinații mai apropiate.'},
+  {id:'analogous',group:'Armonii pe cercul cromatic',label:'Culori adiacente',angle:true,description:'Baza și două culori vecine. Unghiul controlează distanța față de bază.'},
+  {id:'analogousWide',group:'Armonii pe cercul cromatic',label:'Culori adiacente extinse',angle:true,description:'Baza și patru vecine, la ±1 și ±2 pași de unghi. Unghiurile mici produc combinații mai apropiate.'},
   {id:'complementary',group:'Armonii pe cercul cromatic',label:'Culoare complementară',description:'Baza și culoarea opusă pe cercul HSL, la 180°, cu aceeași saturație și luminozitate.'},
-  {id:'splitComplementary',group:'Armonii pe cercul cromatic',label:'Complementare divizate · 3 culori',angle:true,description:'Baza și două culori de o parte și de alta a complementarei. Unghiul controlează abaterea față de 180°.'},
-  {id:'doubleComplementary',group:'Armonii pe cercul cromatic',label:'Complementare duble · 4 culori',angle:true,description:'Două perechi complementare: baza, o vecină la unghiul ales și opusele lor la 180°.'},
-  {id:'triadic',group:'Armonii pe cercul cromatic',label:'Triadică · 3 culori',description:'Trei culori distribuite egal pe cercul HSL: baza, +120° și +240°.'},
-  {id:'square',group:'Armonii pe cercul cromatic',label:'Tetradică pătrată · 4 culori',description:'Patru culori distribuite egal, la intervale de 90°: două perechi complementare.'},
-  {id:'tetradic',group:'Armonii pe cercul cromatic',label:'Tetradică dreptunghiulară · 4 culori',description:'Două perechi complementare la 0°, 60°, 180° și 240° față de bază.'},
+  {id:'splitComplementary',group:'Armonii pe cercul cromatic',label:'Complementare divizate',angle:true,description:'Baza și două culori de o parte și de alta a complementarei. Unghiul controlează abaterea față de 180°.'},
+  {id:'doubleComplementary',group:'Armonii pe cercul cromatic',label:'Complementare duble',angle:true,description:'Două perechi complementare: baza, o vecină la unghiul ales și opusele lor la 180°.'},
+  {id:'triadic',group:'Armonii pe cercul cromatic',label:'Triadică',description:'Trei culori distribuite egal pe cercul HSL: baza, +120° și +240°.'},
+  {id:'square',group:'Armonii pe cercul cromatic',label:'Tetradică pătrată',description:'Patru culori distribuite egal, la intervale de 90°: două perechi complementare.'},
+  {id:'tetradic',group:'Armonii pe cercul cromatic',label:'Tetradică dreptunghiulară',description:'Două perechi complementare la 0°, 60°, 180° și 240° față de bază.'},
   {id:'pastel',group:'Stiluri de paletă',label:'Pastel · delicat și luminos',description:'Baza plus vecine și o complementară cu saturație redusă și luminozitate ridicată. Rețetă de explorare în HSL.'},
   {id:'vivid',group:'Stiluri de paletă',label:'Intens · culori vii',description:'Baza plus vecine și o complementară cu saturație crescută și luminozitate medie. Rețetă de explorare în HSL.'},
   {id:'muted',group:'Stiluri de paletă',label:'Estompat · culori temperate',description:'Baza plus tonuri apropiate cu saturație redusă și luminozități variate.'},
@@ -39,7 +39,7 @@ function fromHsl(h,s,l) {
   const v = h<60 ? [c,x,0] : h<120 ? [x,c,0] : h<180 ? [0,c,x] : h<240 ? [0,x,c] : h<300 ? [x,0,c] : [c,0,x];
   return hex(v.map(n => (n+m)*255));
 }
-function harmonyColors(base, mode, angle=30) {
+function harmonySeeds(base, mode, angle=30) {
   const [h,s,l] = toHsl(base);
   const item = (name,H,S,L) => ({name,hex:fromHsl(H,S,L)});
   const original = {name:'Culoarea de bază',hex:base};
@@ -62,6 +62,28 @@ function harmonyColors(base, mode, angle=30) {
   if (mode === 'neutrals') return [original,...[15,35,75,95].map(v=>item('Neutru · L '+v+'%',h,Math.min(s,8),v))];
   if (mode === 'tones') return [0,.25,.5,.75,1].map(f => item('Saturație '+Math.round(s*f)+'%',h,s*f,l));
   return [item('Mai închisă · 50%',h,s,l*.5),item('Mai închisă · 25%',h,s,l*.75),original,item('Mai deschisă · 25%',h,s,l+(100-l)*.25),item('Mai deschisă · 50%',h,s,l+(100-l)*.5)];
+}
+// Keep the harmony's anchor hues, then expand with tonal variations to 10 unique swatches.
+function harmonyColors(base, mode, angle=30) {
+  const seeds=harmonySeeds(base,mode,angle), result=[], seen=new Set();
+  const add=c=>{if(result.length<10&&!seen.has(c.hex)){result.push(c);seen.add(c.hex);}};
+  seeds.forEach(add);add({name:'Culoarea de bază',hex:base});
+  const [h,s,l]=toHsl(base);
+  if(['shades','tints','shadows','monochrome','tones'].includes(mode)) {
+    for(let i=1;i<=9&&result.length<10;i++) {
+      const t=i/10;
+      const L=mode==='tints'?l+(100-l)*t:mode==='shadows'?l*(1-t):mode==='tones'?l:5+90*t;
+      add({name:mode==='tones'?'Intensitate · '+Math.round(s*t)+'%':'Nuanță · L '+Math.round(L)+'%',hex:fromHsl(h,mode==='tones'?s*t:s,L)});
+    }
+  } else {
+    for(const delta of [-18,18,-30,30,-10,10]) for(const seed of seeds) {
+      const [H,S,L]=toHsl(seed.hex);
+      add({name:seed.name+' · '+(delta<0?'mai închis':'mai deschis'),hex:fromHsl(H,S,Math.max(3,Math.min(97,L+delta)))});
+    }
+  }
+  // Pure white/black and very low chroma may collapse a whole family to one HEX.
+  for(const i of [10,90,20,80,30,70,40,60,50,5,95,15,85,25,75,35,65,45,55]) add({name:'Variație tonală · L '+i+'%',hex:fromHsl(h,s,i)});
+  return result;
 }
 function harmonyCard(color) {
   const v = rgb(color.hex), target = lab(color.hex);
@@ -86,7 +108,7 @@ function renderHarmonies(reset) {
   $('#angleControl').hidden = !harmonyModes.find(m=>m.id===mode)?.angle;
   $('#angleValue').textContent = angle+'°';
   const selectedMode = harmonyModes.find(m=>m.id===mode) || harmonyModes[0];
-  $('#harmonyDescription').textContent = selectedMode.description+(s<.01 ? ' Baza este neutră, fără ton cromatic definit. Rotațiile de ton rămân neutre; paleta Natural folosește repere calde prestabilite.' : '');
+  $('#harmonyDescription').textContent = selectedMode.description+' Sunt afișate 10 culori: reperele armoniei și variații tonale. La alb/negru, dacă nu există suficiente nuanțe distincte în direcția aleasă, setul este completat cu o scară tonală.'+(s<.01 ? ' Baza este neutră, fără ton cromatic definit. Rotațiile de ton rămân neutre; paleta Natural folosește repere calde prestabilite.' : '');
   $('#harmonyGrid').innerHTML = harmonyColors(base,mode,angle).map(harmonyCard).join('');
   if (reset) {
     const [selectedHue,selectedSaturation,selectedLightness] = toHsl(current);
