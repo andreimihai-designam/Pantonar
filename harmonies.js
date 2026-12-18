@@ -1,3 +1,4 @@
+let fineTuneHue = 0;
 /* HSL harmonies use digital sRGB, not physical pigment mixing. */
 function toHsl(color) {
   const [r,g,b] = rgb(color).map(v => v/255);
@@ -37,15 +38,16 @@ function harmonyCard(color) {
   return `<article class="card"><div class="card-color" style="background:${color.hex}"></div><div class="card-body"><strong>${esc(color.name)}</strong><p><b>${color.hex}</b><br>RGB ${v.join(' / ')}<br>CMYK ≈ ${cmyk(v).join(' / ')} %</p><p>${best ? '≈ PANTONE '+esc(best.name)+'<br>ΔE76 '+distance.toFixed(2) : 'Reper Pantone indisponibil'}</p><div class="harmony-actions"><button data-color="${color.hex}">Selectează</button><button data-harmony-add="${color.hex}">+ În paletă</button></div></div></article>`;
 }
 function renderCustomShade() {
-  const [h] = toHsl(current);
+  const h = fineTuneHue;
   const s = +$('#shadeSaturation').value, l = +$('#shadeLightness').value;
   $('#saturationValue').textContent = s+'%';
   $('#lightnessValue').textContent = l+'%';
-  $('#customShade').innerHTML = harmonyCard({name:'Nuanță ajustată',hex:fromHsl(h,s,l)});
+  $('#customShade').innerHTML = harmonyCard({name:'Nuanță ajustată',hex:current});
 }
 function renderHarmonies(reset) {
   const mode = $('#harmonyMode').value, angle = +$('#harmonyAngle').value;
-  const [h,s,l] = toHsl(current);
+  const base = harmonyBase();
+  const [h,s,l] = toHsl(base);
   $('#angleControl').hidden = mode !== 'analogous';
   $('#angleValue').textContent = angle+'°';
   const descriptions = {
@@ -55,22 +57,66 @@ function renderHarmonies(reset) {
     tones:'Același ton cromatic și aceeași luminozitate, cu saturație redusă până la gri.'
   };
   $('#harmonyDescription').textContent = descriptions[mode]+(s<.01 ? ' Culoarea de bază este neutră: nu are ton cromatic definit, deci armoniile rămân neutre. Reglarea saturației va porni de la roșu (H = 0°).' : '');
-  $('#harmonyGrid').innerHTML = harmonyColors(current,mode,angle).map(harmonyCard).join('');
+  $('#harmonyGrid').innerHTML = harmonyColors(base,mode,angle).map(harmonyCard).join('');
   if (reset) {
-    $('#shadeSaturation').value = Math.round(s);
-    $('#shadeLightness').value = Math.round(l);
+    const [selectedHue,selectedSaturation,selectedLightness] = toHsl(current);
+    fineTuneHue = selectedHue;
+    $('#shadeSaturation').value = Math.round(selectedSaturation);
+    $('#shadeLightness').value = Math.round(selectedLightness);
   }
   renderCustomShade();
+  renderBase();
 }
 function initHarmonies() {
   $('#harmonyMode').onchange = () => renderHarmonies(false);
   $('#harmonyAngle').oninput = () => renderHarmonies(false);
-  $('#shadeSaturation').oninput = renderCustomShade;
-  $('#shadeLightness').oninput = renderCustomShade;
+  $('#shadeSaturation').oninput = applyFineTune;
+  $('#shadeLightness').oninput = applyFineTune;
+  $('#pinBase').onclick = () => setBase(current);
+  $('#returnBase').onclick = () => {cancelEdit();update(harmonyBase());};
+  $('#clearBase').onclick = () => {delete palette().baseColor;save();renderHarmonies(false);};
+  $('#basePicker').oninput = e => setBase(e.target.value);
+  $('#baseHex').onchange = e => {
+    let value=e.target.value.trim();if(!value.startsWith('#'))value='#'+value;
+    if(/^#[0-9a-f]{3}$/i.test(value))value='#'+value.slice(1).split('').map(c=>c+c).join('');
+    if(valid(value))setBase(value);else{toast('Introdu un cod HEX valid pentru bază.');renderBase();}
+  };
+  $('#addHarmonySet').onclick = () => {
+    const base=harmonyBase(), colors=[{name:'Culoare de bază',hex:base},...harmonyColors(base,$('#harmonyMode').value,+$('#harmonyAngle').value)];
+    const existing=new Set(palette().colors.map(c=>c.hex.toUpperCase()));
+    for(const c of colors)if(!existing.has(c.hex)){palette().colors.push(c);existing.add(c.hex);}
+    save();toast('Baza și armonia au fost adăugate, fără duplicate.');
+  };
   document.addEventListener('click',e => {
     const button = e.target.closest('[data-harmony-add]');
     if (!button || !valid(button.dataset.harmonyAdd)) return;
     palette().colors.push({name:'Nuanță '+(palette().colors.length+1),hex:button.dataset.harmonyAdd});
     save();toast('Nuanță adăugată în paletă');
   });
+}
+
+function harmonyBase() {
+  return valid(palette().baseColor) ? palette().baseColor : current;
+}
+function setBase(color) {
+  if (!valid(color)) return;
+  palette().baseColor = color.toUpperCase();
+  save();renderHarmonies(false);
+}
+function applyFineTune() {
+  update(fromHsl(fineTuneHue,+$('#shadeSaturation').value,+$('#shadeLightness').value),false);
+}
+function renderBase() {
+  const fixed=valid(palette().baseColor), base=harmonyBase();
+  $('#basePicker').value=base;
+  $('#baseHex').value=fixed?base:'';
+  $('#baseStatus').textContent=fixed?'Bază fixă: '+base:'Nicio bază fixată';
+  $('#returnBase').disabled=!fixed;
+  $('#clearBase').disabled=!fixed;
+  $('#harmonySource').textContent=fixed?'Armonii pornind de la baza fixă '+base:'Armonii pornind de la culoarea selectată';
+  $('#basePreview').style.background=base;
+  $('#basePreviewChip').style.background=current;
+  $('#basePreviewChip').style.color=lab(current)[0]>60?'#17202b':'#ffffff';
+  $('#basePreviewChip').textContent=current;
+  $('#basePreviewLabel').textContent='Culoarea selectată pe '+(fixed?'fundalul fixat':'fundalul curent');
 }

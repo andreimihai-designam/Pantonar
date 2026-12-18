@@ -1,0 +1,44 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+// Minimal DOM harness for application state and color-control regression tests.
+const root=require('path').join(__dirname,'..')+'/';
+const nodes=new Map(),clicks=[];function node(id){if(!nodes.has(id))nodes.set(id,{value:id==='#harmonyMode'?'shades':id==='#harmonyAngle'?'30':'',style:{},dataset:{},textContent:'',innerHTML:'',addEventListener(){},querySelectorAll(){return []},scrollIntoView(){},classList:{toggle(){}}});return nodes.get(id)}
+const storage={};const ctx={console,document:{querySelector:node,querySelectorAll:()=>[],addEventListener:(type,fn)=>{if(type==='click')clicks.push(fn)}},localStorage:{getItem:k=>storage[k],setItem:(k,v)=>storage[k]=v},setTimeout(){},fetch:async()=>({json:async()=>JSON.parse(fs.readFileSync(root+'raw.json'))}),window:{},crypto:require('crypto')};vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(root+'harmonies.js','utf8'),ctx);vm.runInContext(fs.readFileSync(root+'app.js','utf8'),ctx);
+(async()=>{await new Promise(r=>setImmediate(r));const run=s=>vm.runInContext(s,ctx);
+assert.equal(run('db.length'),2346);assert(node('#harmonyGrid').innerHTML.includes('PANTONE'));
+assert.equal(run("harmonyColors('#FF0000','complementary')[1].hex"),'#00FFFF');
+assert.equal(run("harmonyColors('#FF0000','analogous',30)[0].hex"),'#FF0080');
+assert.equal(run("harmonyColors('#FF0000','shades')[0].hex"),'#800000');
+for(const color of ['#000000','#FFFFFF','#808080','#79BD43','#DA291C']){assert.equal(run(`fromHsl(...toHsl('${color}'))`),color);for(const mode of ['complementary','analogous','shades','tones'])assert(run(`harmonyColors('${color}','${mode}').every(c=>valid(c.hex))`));}
+run("update('#FF0000')");node('#harmonyMode').value='complementary';node('#harmonyMode').onchange();assert(node('#harmonyGrid').innerHTML.includes('#00FFFF'));
+node('#shadeLightness').value=65;node('#shadeLightness').oninput();assert.equal(node('#lightnessValue').textContent,'65%');
+const event={target:{dataset:{},closest:s=>s==='[data-harmony-add]'?{dataset:{harmonyAdd:'#00FFFF'}}:null}};clicks.forEach(f=>f(event));assert.equal(JSON.parse(storage['pantonar-v1']).palettes[0].colors[0].hex,'#00FFFF');assert.equal(run('current'),'#FF4D4D');
+run("update('#808080')");assert(node('#harmonyDescription').textContent.includes('neutră'));assert(!node('#harmonyGrid').innerHTML.includes('NaN'));
+run("update('#0072CE')");node('#pinBase').onclick();
+assert.equal(run('palette().baseColor'),'#0072CE');
+const originalHue=run('fineTuneHue');
+node('#shadeSaturation').value=0;node('#shadeSaturation').oninput();
+assert.equal(node('#heroHex').textContent,run('current'));
+assert.equal(run('palette().baseColor'),'#0072CE');
+node('#shadeLightness').value=0;node('#shadeLightness').oninput();assert.equal(run('current'),'#000000');
+node('#shadeLightness').value=100;node('#shadeLightness').oninput();assert.equal(run('current'),'#FFFFFF');
+node('#shadeLightness').value=40;node('#shadeLightness').oninput();
+node('#shadeSaturation').value=100;node('#shadeSaturation').oninput();
+assert(Math.abs(run('toHsl(current)[0]')-originalHue)<1);
+assert.equal(node('#shadeLightness').value,40);
+assert.equal(node('#hero').style.background,run('current'));
+assert.equal(node('#hex').value,run('current'));
+assert.equal(node('#basePreview').style.background,'#0072CE');
+assert(node('#harmonyGrid').innerHTML.includes('#0072CE'));
+node('#addHarmonySet').onclick();const n=run('palette().colors.length');node('#addHarmonySet').onclick();assert.equal(run('palette().colors.length'),n);
+assert(run("palette().colors.some(c=>c.hex==='#0072CE')"));
+assert.equal(JSON.parse(storage['pantonar-v1']).palettes[0].baseColor,'#0072CE');
+const saved=run('state.active');run("state.palettes.push({id:'test',name:'Test',colors:[]});selectPalette('test')");assert.equal(run('palette().baseColor'),undefined);
+run('selectPalette('+JSON.stringify(saved)+')');assert.equal(run('palette().baseColor'),'#0072CE');
+node('#returnBase').onclick();assert.equal(run('current'),'#0072CE');
+node('#baseHex').onchange({target:{value:'#abc'}});assert.equal(run('palette().baseColor'),'#AABBCC');
+node('#baseHex').onchange({target:{value:'oops'}});assert.equal(run('palette().baseColor'),'#AABBCC');
+await node('#import').onchange({target:{files:[{size:100,text:async()=>JSON.stringify({palettes:[{name:'Imported',baseColor:'#123456',colors:[]}]})}],value:''}});
+assert.equal(run('palette().baseColor'),'#123456');
+node('#clearBase').onclick();assert.equal(run('palette().baseColor'),undefined);
+console.log('PASS: live hero and HEX updates, stable hue through gray/black/white, fixed base independence and persistence, palette switch, import, add set deduplication; full script initialization, catalog integration, HSL roundtrip, complementary/adjacent/shades/tones, neutral extremes, controls, palette addition and persistence.');})().catch(e=>{console.error(e);process.exitCode=1});
