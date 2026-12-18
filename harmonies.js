@@ -1,3 +1,23 @@
+const harmonyModes = [
+  {id:'shades',group:'Nuanțe din aceeași culoare',label:'Mai închis / mai deschis',description:'Același ton cromatic și aceeași saturație, cu luminozitate diferită. Procentele arată deplasarea luminozității către negru sau alb.'},
+  {id:'tones',group:'Nuanțe din aceeași culoare',label:'Intensitate diferită · până la gri',description:'Același ton cromatic și aceeași luminozitate, cu saturație redusă până la gri.'},
+  {id:'tints',group:'Nuanțe din aceeași culoare',label:'Nuanțe deschise',description:'Baza și patru trepte de luminozitate către alb, păstrând tonul și saturația HSL.'},
+  {id:'shadows',group:'Nuanțe din aceeași culoare',label:'Nuanțe închise',description:'Baza și patru trepte de luminozitate către negru, păstrând tonul și saturația HSL.'},
+  {id:'monochrome',group:'Nuanțe din aceeași culoare',label:'Scară monocromatică extinsă',description:'Șapte trepte de luminozitate HSL, de la 10% la 90%, plus baza originală. Același ton și aceeași saturație.'},
+  {id:'analogous',group:'Armonii pe cercul cromatic',label:'Culori adiacente · 3 culori',angle:true,description:'Baza și două culori vecine. Unghiul controlează distanța față de bază.'},
+  {id:'analogousWide',group:'Armonii pe cercul cromatic',label:'Culori adiacente extinse · 5 culori',angle:true,description:'Baza și patru vecine, la ±1 și ±2 pași de unghi. Unghiurile mici produc combinații mai apropiate.'},
+  {id:'complementary',group:'Armonii pe cercul cromatic',label:'Culoare complementară',description:'Baza și culoarea opusă pe cercul HSL, la 180°, cu aceeași saturație și luminozitate.'},
+  {id:'splitComplementary',group:'Armonii pe cercul cromatic',label:'Complementare divizate · 3 culori',angle:true,description:'Baza și două culori de o parte și de alta a complementarei. Unghiul controlează abaterea față de 180°.'},
+  {id:'doubleComplementary',group:'Armonii pe cercul cromatic',label:'Complementare duble · 4 culori',angle:true,description:'Două perechi complementare: baza, o vecină la unghiul ales și opusele lor la 180°.'},
+  {id:'triadic',group:'Armonii pe cercul cromatic',label:'Triadică · 3 culori',description:'Trei culori distribuite egal pe cercul HSL: baza, +120° și +240°.'},
+  {id:'square',group:'Armonii pe cercul cromatic',label:'Tetradică pătrată · 4 culori',description:'Patru culori distribuite egal, la intervale de 90°: două perechi complementare.'},
+  {id:'tetradic',group:'Armonii pe cercul cromatic',label:'Tetradică dreptunghiulară · 4 culori',description:'Două perechi complementare la 0°, 60°, 180° și 240° față de bază.'},
+  {id:'pastel',group:'Stiluri de paletă',label:'Pastel · delicat și luminos',description:'Baza plus vecine și o complementară cu saturație redusă și luminozitate ridicată. Rețetă de explorare în HSL.'},
+  {id:'vivid',group:'Stiluri de paletă',label:'Intens · culori vii',description:'Baza plus vecine și o complementară cu saturație crescută și luminozitate medie. Rețetă de explorare în HSL.'},
+  {id:'muted',group:'Stiluri de paletă',label:'Estompat · culori temperate',description:'Baza plus tonuri apropiate cu saturație redusă și luminozități variate.'},
+  {id:'earthy',group:'Stiluri de paletă',label:'Natural · tonuri pământii',description:'Baza alături de tonuri calde de bej, ocru și brun cu saturație redusă. Combinație stilistică, nu o armonie geometrică.'},
+  {id:'neutrals',group:'Stiluri de paletă',label:'Neutre · fundaluri și accente',description:'Baza plus patru tonuri aproape neutre, de la închis la deschis, ușor influențate de tonul bazei.'}
+];
 let fineTuneHue = 0;
 /* HSL harmonies use digital sRGB, not physical pigment mixing. */
 function toHsl(color) {
@@ -25,6 +45,21 @@ function harmonyColors(base, mode, angle=30) {
   const original = {name:'Culoarea de bază',hex:base};
   if (mode === 'complementary') return [original,item('Complementară · 180°',h+180,s,l)];
   if (mode === 'analogous') return [item('Adiacentă · −'+angle+'°',h-angle,s,l),original,item('Adiacentă · +'+angle+'°',h+angle,s,l)];
+  const rotations = offsets => offsets.map(offset => offset===0 ? original : item('Ton · +'+offset+'°',h+offset,s,l));
+  if (mode === 'analogousWide') return [-2,-1,0,1,2].map(n => n===0 ? original : item('Adiacentă · '+(n>0?'+':'')+(n*angle)+'°',h+n*angle,s,l));
+  if (mode === 'splitComplementary') return rotations([0,180-angle,180+angle]);
+  if (mode === 'doubleComplementary') return rotations([0,angle,180,180+angle]);
+  if (mode === 'triadic') return rotations([0,120,240]);
+  if (mode === 'square') return rotations([0,90,180,270]);
+  if (mode === 'tetradic') return rotations([0,60,180,240]);
+  if (mode === 'tints') return [original,...[.2,.4,.6,.8].map(v=>item('Spre alb · '+Math.round(v*100)+'%',h,s,l+(100-l)*v))];
+  if (mode === 'shadows') return [original,...[.2,.4,.6,.8].map(v=>item('Spre negru · '+Math.round(v*100)+'%',h,s,l*(1-v)))];
+  if (mode === 'monochrome') return [original,...[10,23,37,50,63,77,90].map(v=>item('Luminozitate '+v+'%',h,s,v))];
+  if (mode === 'pastel') return [original,...[-30,0,30,180].map((v,i)=>item('Pastel '+(i+1),h+v,s*.45,78+(i%2)*8))];
+  if (mode === 'vivid') return [original,...[-30,0,30,180].map((v,i)=>item('Intens '+(i+1),h+v,s===0?0:Math.min(100,s+(100-s)*.7),45+(i%2)*12))];
+  if (mode === 'muted') return [original,...[-30,0,30,180].map((v,i)=>item('Estompat '+(i+1),h+v,s*.3,30+i*16))];
+  if (mode === 'earthy') return [original,item('Bej',40,25,82),item('Ocru temperat',38,35,55),item('Brun',28,25,30),item('Gri cald',35,8,62)];
+  if (mode === 'neutrals') return [original,...[15,35,75,95].map(v=>item('Neutru · L '+v+'%',h,Math.min(s,8),v))];
   if (mode === 'tones') return [0,.25,.5,.75,1].map(f => item('Saturație '+Math.round(s*f)+'%',h,s*f,l));
   return [item('Mai închisă · 50%',h,s,l*.5),item('Mai închisă · 25%',h,s,l*.75),original,item('Mai deschisă · 25%',h,s,l+(100-l)*.25),item('Mai deschisă · 50%',h,s,l+(100-l)*.5)];
 }
@@ -48,15 +83,10 @@ function renderHarmonies(reset) {
   const mode = $('#harmonyMode').value, angle = +$('#harmonyAngle').value;
   const base = harmonyBase();
   const [h,s,l] = toHsl(base);
-  $('#angleControl').hidden = mode !== 'analogous';
+  $('#angleControl').hidden = !harmonyModes.find(m=>m.id===mode)?.angle;
   $('#angleValue').textContent = angle+'°';
-  const descriptions = {
-    shades:'Același ton cromatic și aceeași saturație, cu luminozitate diferită. Procentele arată deplasarea luminozității către negru sau alb.',
-    analogous:'Culori vecine pe cercul cromatic, cu aceeași saturație și luminozitate. Reglează unghiul pentru variații mai apropiate sau mai îndepărtate.',
-    complementary:'Culoarea opusă pe cercul cromatic HSL, la 180°, cu aceeași saturație și luminozitate.',
-    tones:'Același ton cromatic și aceeași luminozitate, cu saturație redusă până la gri.'
-  };
-  $('#harmonyDescription').textContent = descriptions[mode]+(s<.01 ? ' Culoarea de bază este neutră: nu are ton cromatic definit, deci armoniile rămân neutre. Reglarea saturației va porni de la roșu (H = 0°).' : '');
+  const selectedMode = harmonyModes.find(m=>m.id===mode) || harmonyModes[0];
+  $('#harmonyDescription').textContent = selectedMode.description+(s<.01 ? ' Baza este neutră, fără ton cromatic definit. Rotațiile de ton rămân neutre; paleta Natural folosește repere calde prestabilite.' : '');
   $('#harmonyGrid').innerHTML = harmonyColors(base,mode,angle).map(harmonyCard).join('');
   if (reset) {
     const [selectedHue,selectedSaturation,selectedLightness] = toHsl(current);
@@ -68,6 +98,10 @@ function renderHarmonies(reset) {
   renderBase();
 }
 function initHarmonies() {
+  const selected = $('#harmonyMode').value || 'shades';
+  const groups = [...new Set(harmonyModes.map(m=>m.group))];
+  $('#harmonyMode').innerHTML = groups.map(group=>`<optgroup label="${esc(group)}">${harmonyModes.filter(m=>m.group===group).map(m=>`<option value="${m.id}">${esc(m.label)}</option>`).join('')}</optgroup>`).join('');
+  $('#harmonyMode').value = harmonyModes.some(m=>m.id===selected)?selected:'shades';
   $('#harmonyMode').onchange = () => renderHarmonies(false);
   $('#harmonyAngle').oninput = () => renderHarmonies(false);
   $('#shadeSaturation').oninput = applyFineTune;

@@ -41,4 +41,28 @@ node('#baseHex').onchange({target:{value:'oops'}});assert.equal(run('palette().b
 await node('#import').onchange({target:{files:[{size:100,text:async()=>JSON.stringify({palettes:[{name:'Imported',baseColor:'#123456',colors:[]}]})}],value:''}});
 assert.equal(run('palette().baseColor'),'#123456');
 node('#clearBase').onclick();assert.equal(run('palette().baseColor'),undefined);
-console.log('PASS: live hero and HEX updates, stable hue through gray/black/white, fixed base independence and persistence, palette switch, import, add set deduplication; full script initialization, catalog integration, HSL roundtrip, complementary/adjacent/shades/tones, neutral extremes, controls, palette addition and persistence.');})().catch(e=>{console.error(e);process.exitCode=1});
+const modes=run('harmonyModes.map(m=>m.id)');assert.equal(modes.length,18);
+assert.equal(new Set(modes).size,18);
+assert.equal((node('#harmonyMode').innerHTML.match(/<optgroup /g)||[]).length,3);
+for(const color of ['#0072CE','#79BD43','#000000','#FFFFFF','#808080']){
+  run('setBase('+JSON.stringify(color)+')');
+  for(const mode of modes){
+    node('#harmonyMode').value=mode;node('#harmonyMode').onchange();
+    assert(!/undefined|NaN/.test(node('#harmonyDescription').textContent));
+    assert(!/undefined|NaN/.test(node('#harmonyGrid').innerHTML));
+    assert.equal(run('palette().baseColor'),color);
+    for(const angle of [5,30,60]){
+      const colors=run('harmonyColors('+JSON.stringify(color)+','+JSON.stringify(mode)+','+angle+')');
+      assert(colors.length>=2&&colors.length<=8);
+      assert(colors.every(c=>/^#[0-9A-F]{6}$/.test(c.hex)&&c.name.length));
+    }
+    assert.equal(node('#angleControl').hidden,!run('harmonyModes.find(m=>m.id==='+JSON.stringify(mode)+').angle'));
+  }
+}
+assert.equal(run("harmonyColors('#FF0000','triadic')[1].hex"),'#00FF00');
+assert.equal(run("harmonyColors('#FF0000','triadic')[2].hex"),'#0000FF');
+assert.equal(run("harmonyColors('#FF0000','square')[2].hex"),'#00FFFF');
+assert.equal(run("harmonyColors('#FF0000','splitComplementary',30)[1].hex"),'#00FF80');
+node('#harmonyMode').value='monochrome';node('#harmonyMode').onchange();
+node('#addHarmonySet').onclick();const total=run('palette().colors.length');node('#addHarmonySet').onclick();assert.equal(run('palette().colors.length'),total);
+console.log('PASS: all 18 modes, grouped selector, primary-color geometry, neutral/extreme inputs, adjustable angle visibility, fixed base preserved; live hero and HEX updates, stable hue through gray/black/white, fixed base independence and persistence, palette switch, import, add set deduplication; full script initialization, catalog integration, HSL roundtrip, complementary/adjacent/shades/tones, neutral extremes, controls, palette addition and persistence.');})().catch(e=>{console.error(e);process.exitCode=1});
